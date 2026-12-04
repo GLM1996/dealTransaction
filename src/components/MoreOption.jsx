@@ -2,7 +2,7 @@ import React, { useState, useEffect, useCallback } from 'react';
 import OptionComponent from './OptionComponent';
 import { getCustomFieldsPeople } from '../config/funciones';
 
-export default function MoreOption({ price, handleFormData, item, custom }) {
+export default function MoreOption({ price, handleFormData, onPeopleFieldChange, item, custom }) {
 
     const [show, setShow] = useState(false);
     const [selectSplit, setSelectSplit] = useState("")
@@ -54,12 +54,14 @@ export default function MoreOption({ price, handleFormData, item, custom }) {
     }, [item])
 
     const handleRealtor = (valor) => {
+        onPeopleFieldChange('customRealtorNameCloserR', valor, options.customRealtorNameCloserR);
         setOptions((prev) => ({
             ...prev,
             customRealtorNameCloserR: valor,
         }));
     };
     const handleSelect = (valor) => {
+        onPeopleFieldChange('split', valor, selectSplit);
         setSelectSplit(valor)
 
         // Busca patrón tipo 25/75
@@ -122,7 +124,7 @@ export default function MoreOption({ price, handleFormData, item, custom }) {
                             <select
                                 className="form-select form-select-sm my-1"
                                 aria-label="Default select example"
-                                value={options?.customRealtorNameCloserR}
+                                value={options?.customRealtorNameCloserR ?? ""}
                                 onChange={(e) => handleRealtor(e.target.value)}
                             >
                                 <option value="">Select the Realtor...</option>

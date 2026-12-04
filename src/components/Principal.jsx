@@ -10,6 +10,8 @@ export default function Principal({ item }) {
 
     const { person, context, isLoading, error } = useAppContext();
     const [customFields, setCustomFields] = useState([])
+    const [peopleChanges, setPeopleChanges] = useState({});
+    const [saving, setSaving] = useState(false);
     const [formData, setFormData] = useState({
         name: '',
         pipeline: '',
@@ -35,34 +37,44 @@ export default function Principal({ item }) {
         }
     };
 
-    const handleSave = () => {
-        console.log(formData)
-        if (formData?.name && formData?.stageId) {
-            console.log(item)
-            if (!item) {
-                crearDeal(formData, person.id, context.user.id)
-            } else {
-                updateDeal(formData, person.id, context.user.id, item.id, item)
-            }
+    const handlePeopleFieldChange = (name, value, previousValue) => {
+        setPeopleChanges(current => ({
+            ...current,
+            [name]: { value, initialValue: current[name]?.initialValue ?? previousValue ?? '' },
+        }));
+    };
 
-        } else {
+    const handleSave = async () => {
+        if (saving) return;
+        if (!formData?.name || !formData?.stageId) {
             toast.warning("Name o Stage incompletos", {
                 position: "top-right",
                 autoClose: 2000,
             });
+            return;
         }
 
+        setSaving(true);
+        try {
+            const result = item
+                ? await updateDeal(formData, person.id, context.user.id, item.id, item, peopleChanges)
+                : await crearDeal(formData, person.id, context.user.id, peopleChanges);
+
+            if (result?.success && result.peopleSynced) window.location.reload();
+        } finally {
+            setSaving(false);
+        }
     }
 
     return (
-        <div>
+        <fieldset disabled={saving}>
             <Formulario handleFormData={handleFormData} item={item} />
-            <MoreOption handleFormData={handleFormData} price={formData?.price} item={item} custom={customFields} />
-            <ListarCustomfield handleFormData={handleFormData} pipeline={formData?.pipeline} item={item} handleCustom={handleCustom} />
+            <MoreOption handleFormData={handleFormData} onPeopleFieldChange={handlePeopleFieldChange} price={formData?.price} item={item} custom={customFields} />
+            <ListarCustomfield handleFormData={handleFormData} onPeopleFieldChange={handlePeopleFieldChange} pipeline={formData?.pipeline} item={item} handleCustom={handleCustom} />
 
             <div className='d-flex justify-content-center my-1'>
                 <button className='btn btn-success' onClick={handleSave}><i className='bi bi-save mx-1'></i>Save</button>
             </div>
-        </div>
+        </fieldset>
     )
 }

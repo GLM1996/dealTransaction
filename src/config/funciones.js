@@ -200,7 +200,7 @@ function cleanData(data, id, userId, item) {
 }
 
 //funcion para crear nuevo deal
-export const crearDeal = async (data, id, userId) => {
+export const crearDeal = async (data, id, userId, peopleChanges) => {
   try {
     const dataSaved = cleanData(data, id, userId);
     delete dataSaved.split
@@ -210,25 +210,10 @@ export const crearDeal = async (data, id, userId) => {
 
     if (dealResult.success) {
       mostrarToastExito("Se creó el Deal");
-      delete dataSaved.customRealtorNameCloserR
-      //Buyer Transaction
-      if (data.pipeline === "1") {
-        dataSaved.customRRealtorAssignedForSplitCommissionBuyer = data.customRealtorNameCloserR || ""
-        dataSaved.customRLeadOwnerSplitTypeBuyer = data.split || ""
-      }
-      //Seller Transaction
-      if (data.pipeline === "2") {
-        dataSaved.customRRealtorAssignedForSplitCommissionSeller = data.customRealtorNameCloserR || ""
-        //dataSaved.customRLeadOwnerSplitTypeBuyer = data.split || ""
-      }
-
-      // 2. Preparar y actualizar la persona si es necesario
-      const dataPerson = prepararDatosPersona(dataSaved);
-
-      if (Object.keys(dataPerson).length > 0) {
-        await actualizarPersonaEnServidor(id, dataPerson);
-      }
+      const peopleSynced = await sincronizarPersona(id, data.pipeline, peopleChanges);
+      return { ...dealResult, peopleSynced };
     }
+    return dealResult;
 
   } catch (error) {
     manejarError(error);
@@ -258,34 +243,41 @@ const crearDealEnServidor = async (data) => {
   return await response.json();
 };
 
-const prepararDatosPersona = (dataSaved) => {
-  const propiedadesAEliminar = [
-    "deal_existente",
-    "pipeline",
-    "transaction_type",
-    "name",
-    "price",
-    "projectedCloseDate",
-    "userIds",
-    "peopleIds",
-    "agentCommission",
-    "commissionValue",
-    "description",
-    "stageId",
-    "teamCommission",
-    "customAPPRAISALDATE",
-    "customDUEDILIGENCYDATE",
-    "customLOANCONTINGECYDATE",
-    "customTITLECOMPANIES"
-  ];
+const camposSoloDeal = new Set([
+  "customAPPRAISALDATE",
+  "customDUEDILIGENCYDATE",
+  "customLOANCONTINGECYDATE",
+  "customTITLECOMPANIES",
+]);
 
-  const dataPerson = { ...dataSaved };
+const camposPeoplePorPipeline = {
+  1: {
+    customRealtorNameCloserR: "customRRealtorAssignedForSplitCommissionBuyer",
+    split: "customRLeadOwnerSplitTypeBuyer",
+  },
+  2: {
+    customRealtorNameCloserR: "customRRealtorAssignedForSplitCommissionSeller",
+  },
+};
 
-  propiedadesAEliminar.forEach(propiedad => {
-    delete dataPerson[propiedad];
-  });
+const sincronizarPersona = async (id, pipeline, peopleChanges = {}) => {
+  const camposMapeados = camposPeoplePorPipeline[Number(pipeline)] ?? {};
+  const dataPerson = {};
 
-  return dataPerson;
+  for (const [campo, { value, initialValue }] of Object.entries(peopleChanges)) {
+    if (value == null || String(value).trim() === "" || String(value) === String(initialValue ?? "")) continue;
+
+    const campoPeople = camposMapeados[campo];
+    if (campoPeople) {
+      dataPerson[campoPeople] = value;
+    } else if (campo.startsWith("custom") && campo !== "customRealtorNameCloserR" && !camposSoloDeal.has(campo)) {
+      dataPerson[campo] = value;
+    }
+  }
+
+  if (Object.keys(dataPerson).length === 0) return true;
+  const result = await actualizarPersonaEnServidor(id, dataPerson);
+  return result.success === true;
 };
 
 const actualizarPersonaEnServidor = async (id, dataPerson) => {
@@ -339,7 +331,7 @@ const manejarError = (error) => {
   }
 };
 //funcion para update deal
-export const updateDeal = async (data, id, userId, dealId, item) => {
+export const updateDeal = async (data, id, userId, dealId, item, peopleChanges) => {
   try {
     const dataSaved = cleanData(data, id, userId, item);
     delete dataSaved.split
@@ -348,35 +340,8 @@ export const updateDeal = async (data, id, userId, dealId, item) => {
 
     if (updateResult.success) {
       mostrarToastExito("Se actualizo el deal el Deal");
-      delete dataSaved.customRealtorNameCloserR
-
-      //Buyer Transaction
-      if (data.pipeline === "1") {
-        dataSaved.customRRealtorAssignedForSplitCommissionBuyer = data.customRealtorNameCloserR || ""
-        dataSaved.customRLeadOwnerSplitTypeBuyer = data.split || ""
-      }
-      //Seller Transaction
-      if (data.pipeline === "2") {
-        dataSaved.customRRealtorAssignedForSplitCommissionSeller = data.customRealtorNameCloserR || ""
-        //dataSaved.customRLeadOwnerSplitTypeBuyer = data.split || ""
-      }
-      // 2. Preparar y actualizar la persona si es necesario
-      // const dataPerson = prepararDatosPersona(dataSaved);
-      let dataTest = {}
-      //Buyer Transaction
-      if (data.pipeline === 1) {
-        dataTest.customRRealtorAssignedForSplitCommissionBuyer = data.customRealtorNameCloserR || ""
-        dataTest.customRLeadOwnerSplitTypeBuyer = data.split || ""
-      }
-      //Seller Transaction
-      if (data.pipeline === 2) {
-        dataTest.customRRealtorAssignedForSplitCommissionSeller = data.customRealtorNameCloserR || ""
-        //dataSaved.customRLeadOwnerSplitTypeBuyer = data.split || ""
-      }
-      // console.log(dataPerson)
-      if (Object.keys(dataTest).length > 0) {
-        await actualizarPersonaEnServidor(id, dataTest);
-      }
+      const peopleSynced = await sincronizarPersona(id, data.pipeline, peopleChanges);
+      return { ...updateResult, peopleSynced };
     }
     return updateResult;
 

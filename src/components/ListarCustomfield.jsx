@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react'
 import { getCustomFields } from '../config/funciones'
 
-export default function ListarCustomfield({ handleFormData, pipeline, item, handleCustom }) {
+export default function ListarCustomfield({ handleFormData, onPeopleFieldChange, pipeline, item, handleCustom }) {
 
     const [loading, setLoading] = useState(true)
     const [customFields, setCustomFields] = useState([])
@@ -100,6 +100,7 @@ export default function ListarCustomfield({ handleFormData, pipeline, item, hand
     }, [formData]);
 
     const handleChange = (name, value) => {
+        onPeopleFieldChange(name, value, formData[name]);
         setFormData(prev => ({
             ...prev,
             [name]: value
